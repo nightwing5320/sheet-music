@@ -290,7 +290,9 @@ export function SheetViewerModal({
           }}
           className={`inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[10px] border border-[rgba(255,255,255,0.18)] text-white font-semibold cursor-pointer text-[13px] backdrop-blur-[8px] shadow-[0_4px_12px_rgba(0,0,0,0.3)] ${
             // 筆記需要觸控筆，手機（窄螢幕）不顯示；已畫的筆記仍會顯示
-            isEditing ? 'bg-[#059669]' : 'bg-[rgba(15,23,42,0.85)] max-[679px]:hidden'
+            isEditing
+              ? 'bg-[#059669] hover:bg-[#10b981]'
+              : 'bg-[rgba(15,23,42,0.85)] hover:bg-[#2563eb] hover:border-[#60a5fa] max-[679px]:hidden'
           }`}
         >
           {isEditing ? (
@@ -311,7 +313,7 @@ export function SheetViewerModal({
             e.stopPropagation()
             onClose()
           }}
-          className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-[rgba(15,23,42,0.85)] border border-[rgba(255,255,255,0.18)] text-white cursor-pointer"
+          className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-[10px] bg-[rgba(15,23,42,0.85)] border border-[rgba(255,255,255,0.18)] text-white cursor-pointer hover:bg-[#dc2626] hover:border-[#f87171]"
         >
           <X size={18} />
         </button>
