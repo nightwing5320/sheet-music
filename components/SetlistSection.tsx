@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useToast } from '@/components/Toast'
+import { SongNoteInput } from '@/components/SongNoteInput'
 import { Sheet } from '@/types'
 import { isPastDate, openDatePicker, todayString } from '@/utils/teamSetlists'
 import { ListMusic, Trash2, Maximize2, ChevronUp, ChevronDown, RotateCcw, Users } from 'lucide-react'
@@ -18,6 +19,7 @@ interface SetlistSectionProps {
   onOpenModal: (sheet: Sheet, index: number) => void
   onMoveTrack: (index: number, direction: 'up' | 'down') => void
   onRemoveTrack: (id: number) => void
+  onUpdateNote: (id: number, note: string) => void
   onClearSetlist: () => void
   onShareToTeam?: (serviceDate: string) => Promise<void>
 }
@@ -27,6 +29,7 @@ export function SetlistSection({
   onOpenModal,
   onMoveTrack,
   onRemoveTrack,
+  onUpdateNote,
   onClearSetlist,
   onShareToTeam,
 }: SetlistSectionProps) {
@@ -135,20 +138,26 @@ export function SetlistSection({
         {setlist.map((sheet, index) => (
           <div
             key={sheet.id}
-            className="flex items-center justify-between px-4 py-3 rounded-[12px] bg-(--card-bg) border border-(--border-color) transition-all duration-200"
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 rounded-[12px] bg-(--card-bg) border border-(--border-color) transition-all duration-200"
           >
             {/* 左側：序號與歌名 */}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-1 min-w-0 items-center gap-3">
               <span className="text-[15px] font-bold text-(--text-secondary) min-w-6">
                 {index + 1}.
               </span>
-              <span className="text-[16px] font-semibold text-(--text-primary)">
+              <span className="min-w-0 break-words text-[16px] font-semibold text-(--text-primary)">
                 {sheet.title}
               </span>
             </div>
 
+            <SongNoteInput
+              songTitle={sheet.title}
+              value={sheet.note ?? ''}
+              onSave={(note) => onUpdateNote(sheet.id, note)}
+            />
+
             {/* 右側：動作按鈕群組 (向上、向下、刪除、放大) */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={() => onMoveTrack(index, 'up')}
                 disabled={index === 0}

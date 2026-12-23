@@ -36,7 +36,8 @@ export function useSetlist(supabase: SupabaseClient) {
         prev.flatMap((sheet) => {
           if (!savedIds.includes(sheet.id)) return [sheet]
           const current = latest.get(sheet.id)
-          return current ? [current] : []
+          // 備註只存在歌單複本中，更新樂譜資料時要保留
+          return current ? [{ ...current, note: sheet.note }] : []
         })
       )
     }
@@ -117,6 +118,10 @@ export function useSetlist(supabase: SupabaseClient) {
     setSetlist((prev) => prev.filter((sheet) => sheet.id !== id))
   }
 
+  const updateSetlistNote = (id: number, note: string) => {
+    setSetlist((prev) => prev.map((sheet) => (sheet.id === id ? { ...sheet, note: note || undefined } : sheet)))
+  }
+
   const moveSetlistTrack = (index: number, direction: 'up' | 'down') => {
     const newSetlist = [...setlist]
     const targetIndex = direction === 'up' ? index - 1 : index + 1
@@ -132,5 +137,5 @@ export function useSetlist(supabase: SupabaseClient) {
     if (window.confirm('確定要清除個人歌單嗎？')) setSetlist([])
   }
 
-  return { setlist, isInSetlist, addToSetlist, removeFromSetlist, moveSetlistTrack, clearSetlist }
+  return { setlist, isInSetlist, addToSetlist, removeFromSetlist, updateSetlistNote, moveSetlistTrack, clearSetlist }
 }

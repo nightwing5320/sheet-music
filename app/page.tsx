@@ -111,7 +111,7 @@ export default function Home() {
 
   const { sheets, loading, deleteSheet } = useSheets(supabase)
   const { userDisplayName, isAdmin } = useUserProfile(supabase)
-  const { setlist, isInSetlist, addToSetlist, removeFromSetlist, moveSetlistTrack, clearSetlist } = useSetlist(supabase)
+  const { setlist, isInSetlist, addToSetlist, removeFromSetlist, updateSetlistNote, moveSetlistTrack, clearSetlist } = useSetlist(supabase)
   const {
     searchTerm,
     selectedKey,
@@ -179,7 +179,7 @@ export default function Home() {
     }
   }
 
-  // 將個人歌單複製為新的團隊歌單，並前往該歌單頁面調整
+  // 將個人歌單（含備註）複製為新的團隊歌單，並前往該歌單頁面調整
   const handleShareToTeam = async (serviceDate: string) => {
     if (setlist.length === 0) return
     try {
@@ -187,6 +187,7 @@ export default function Home() {
         title: defaultSetlistTitle(serviceDate),
         serviceDate,
         sheetIds: setlist.map((sheet) => sheet.id),
+        songNotes: Object.fromEntries(setlist.flatMap((sheet) => (sheet.note ? [[sheet.id, sheet.note]] : []))),
       })
       toast.success('已建立團隊歌單，可在此修改名稱與歌曲')
       router.push(`/team/${id}`)
@@ -236,6 +237,7 @@ export default function Home() {
           onOpenModal={viewer.openSheet}
           onMoveTrack={moveSetlistTrack}
           onRemoveTrack={removeFromSetlist}
+          onUpdateNote={updateSetlistNote}
           onClearSetlist={clearSetlist}
           onShareToTeam={handleShareToTeam}
         />

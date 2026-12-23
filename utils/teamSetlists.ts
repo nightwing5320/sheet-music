@@ -51,7 +51,12 @@ async function getCreatorName(supabase: SupabaseClient) {
 // 建立團隊歌單，回傳新歌單 id（失敗時丟出錯誤）
 export async function createTeamSetlist(
   supabase: SupabaseClient,
-  { title, serviceDate, sheetIds = [] }: { title: string; serviceDate: string | null; sheetIds?: number[] }
+  {
+    title,
+    serviceDate,
+    sheetIds = [],
+    songNotes = {},
+  }: { title: string; serviceDate: string | null; sheetIds?: number[]; songNotes?: Record<string, string> }
 ) {
   const { data, error } = await supabase
     .from('team_setlists')
@@ -59,6 +64,7 @@ export async function createTeamSetlist(
       title,
       service_date: serviceDate,
       sheet_ids: sheetIds,
+      ...(Object.keys(songNotes).length > 0 && { song_notes: songNotes }),
       created_by_name: await getCreatorName(supabase),
     })
     .select('id')

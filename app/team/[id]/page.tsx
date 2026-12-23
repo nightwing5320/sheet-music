@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { useToast } from '@/components/Toast'
+import { SongNoteInput } from '@/components/SongNoteInput'
 import { SheetViewerModal } from '@/components/SheetViewerModal'
 import { useSheetViewer } from '@/hooks/useSheetViewer'
 import { Sheet, TeamSetlist } from '@/types'
@@ -30,6 +31,8 @@ const moveButtonClass = `${trackButtonClass} disabled:text-[#cbd5e1] disabled:cu
 
 const MAX_SEARCH_RESULTS = 8
 
+// 歌單中的歌曲與其備註
+type SongData = Pick<TeamSetlist, 'sheet_ids' | 'song_notes'>
 
 export default function TeamSetlistPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -45,10 +48,10 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
   const [serviceDate, setServiceDate] = useState('')
   const [search, setSearch] = useState('')
 
-  // 歌曲修改依序處理；confirmedSongsRef 為最後確認存進資料庫的歌曲
+  // 歌曲修改依序處理；confirmedSongsRef 為最後確認存進資料庫的歌曲與備註
   const songQueueRef = useRef<Promise<boolean>>(Promise.resolve(true))
   const pendingSongChangesRef = useRef(0)
-  const confirmedSongsRef = useRef<number[]>([])
+  const confirmedSongsRef = useRef<SongData>({ sheet_ids: [] })
 
   useEffect(() => {
     const fetchData = async () => {
@@ -68,7 +71,7 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
         setSetlist(loaded)
         setTitle(loaded.title)
         setServiceDate(loaded.service_date ?? '')
-        confirmedSongsRef.current = loaded.sheet_ids
+        confirmedSongsRef.current = { sheet_ids: loaded.sheet_ids, song_notes: loaded.song_notes }
         setLibrary((sheetsResult.data ?? []) as Sheet[])
       } catch (err) {
         toast.error('無法載入團隊歌單：' + (err as Error).message)
@@ -108,11 +111,11 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
     return true
   }
 
-  // 多人可同時編輯：先取得最新歌單再套用修改，避免蓋掉別人剛加入的歌曲
-  const updateSongs = (change: (sheetIds: number[]) => number[]) => {
+  // 多人可同時編輯：先取得最新歌單再套用修改，避免蓋掉別人剛加入的歌曲或備註
+  const updateSongs = (change: (current: SongData) => Partial<SongData>) => {
     if (!setlist) return
     const setlistId = setlist.id
-    setSetlist((prev) => prev && { ...prev, sheet_ids: change(prev.sheet_ids) })
+    setSetlist((prev) => prev && { ...prev, ...change(prev) })
     pendingSongChangesRef.current += 1
 
     const saveSongChange = async () => {
@@ -120,19 +123,20 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
       try {
         const { data, error: fetchError } = await supabase
           .from('team_setlists')
-          .select('sheet_ids')
+          .select('*')
           .eq('id', setlistId)
           .single()
         if (fetchError) throw fetchError
 
-        const sheetIds = change(data.sheet_ids as number[])
+        const latest = data as TeamSetlist
+        const changes = change(latest)
         const { error } = await supabase
           .from('team_setlists')
-          .update({ sheet_ids: sheetIds, updated_at: new Date().toISOString() })
+          .update({ ...changes, updated_at: new Date().toISOString() })
           .eq('id', setlistId)
         if (error) throw error
 
-        confirmedSongsRef.current = sheetIds
+        confirmedSongsRef.current = { sheet_ids: latest.sheet_ids, song_notes: latest.song_notes, ...changes }
       } catch (err) {
         saved = false
         toast.error('儲存失敗：' + (err as Error).message)
@@ -141,7 +145,7 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
       // 全部處理完後，畫面改用資料庫的結果（包含別人的修改；失敗的修改會還原）
       pendingSongChangesRef.current -= 1
       if (pendingSongChangesRef.current === 0) {
-        setSetlist((prev) => prev && { ...prev, sheet_ids: confirmedSongsRef.current })
+        setSetlist((prev) => prev && { ...prev, ...confirmedSongsRef.current })
       }
       return saved
     }
@@ -180,19 +184,39 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
   }
 
   const addSong = (sheet: Sheet) => {
-    updateSongs((sheetIds) => (sheetIds.includes(sheet.id) ? sheetIds : [...sheetIds, sheet.id]))
+    updateSongs(({ sheet_ids }) => ({
+      sheet_ids: sheet_ids.includes(sheet.id) ? sheet_ids : [...sheet_ids, sheet.id],
+    }))
     setSearch('')
   }
 
-  const removeSong = (sheetId: number) => updateSongs((sheetIds) => sheetIds.filter((songId) => songId !== sheetId))
+  // 空白備註直接移除，不留空字串
+  const withNote = (notes: Record<string, string> | undefined, sheetId: number, note: string) => {
+    const next = { ...notes }
+    if (note) next[sheetId] = note
+    else delete next[sheetId]
+    return next
+  }
+
+  const updateNote = (sheetId: number, note: string) =>
+    updateSongs(({ song_notes }) => ({ song_notes: withNote(song_notes, sheetId, note) }))
+
+  // 移除歌曲時一併清掉它的備註
+  const removeSong = (sheetId: number) =>
+    updateSongs(({ sheet_ids, song_notes }) => ({
+      sheet_ids: sheet_ids.filter((songId) => songId !== sheetId),
+      ...(song_notes?.[sheetId] && { song_notes: withNote(song_notes, sheetId, '') }),
+    }))
 
   // 與畫面上相鄰的歌曲交換（略過樂譜已被刪除的項目）
   const moveSong = (sheetId: number, direction: 'up' | 'down') => {
-    updateSongs((sheetIds) => {
-      const visible = sheetIds.filter((songId) => sheetsById.has(songId))
+    updateSongs(({ sheet_ids }) => {
+      const visible = sheet_ids.filter((songId) => sheetsById.has(songId))
       const neighbor = visible[visible.indexOf(sheetId) + (direction === 'up' ? -1 : 1)]
-      if (neighbor === undefined) return sheetIds
-      return sheetIds.map((songId) => (songId === sheetId ? neighbor : songId === neighbor ? sheetId : songId))
+      if (neighbor === undefined) return {}
+      return {
+        sheet_ids: sheet_ids.map((songId) => (songId === sheetId ? neighbor : songId === neighbor ? sheetId : songId)),
+      }
     })
   }
 
@@ -308,9 +332,9 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
             {songs.map((sheet, index) => (
               <div
                 key={sheet.id}
-                className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] bg-(--card-bg) border border-(--border-color)"
+                className="flex flex-wrap items-center gap-2 px-3 py-2.5 rounded-[12px] bg-(--card-bg) border border-(--border-color)"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex flex-1 items-center gap-2.5 min-w-0">
                   <span className="text-[15px] font-bold text-(--text-secondary) min-w-5 shrink-0">{index + 1}.</span>
                   <div className="min-w-0">
                     <div className="text-[16px] font-semibold leading-snug line-clamp-2 break-words">{sheet.title}</div>
@@ -321,6 +345,12 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
                     )}
                   </div>
                 </div>
+
+                <SongNoteInput
+                  songTitle={sheet.title}
+                  value={setlist.song_notes?.[sheet.id] ?? ''}
+                  onSave={(note) => updateNote(sheet.id, note)}
+                />
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button onClick={() => moveSong(sheet.id, 'up')} disabled={index === 0} title="向上移動" className={moveButtonClass}>
