@@ -11,8 +11,8 @@ import { ListMusic, Trash2, Maximize2, ChevronUp, ChevronDown, RotateCcw, Users 
 const trackButtonClass =
   'inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-transparent border border-(--border-color) text-(--text-secondary) cursor-pointer transition-all duration-200'
 
-// 上下移動按鈕：停用時淡灰色
-const moveButtonClass = `${trackButtonClass} disabled:text-[#cbd5e1] disabled:cursor-not-allowed`
+// 上下移動按鈕：懸浮時用主題文字色的淡底色，停用時更淡
+const moveButtonClass = `${trackButtonClass} enabled:hover:text-(--text-primary) enabled:hover:border-(--text-primary)/30 enabled:hover:bg-(--text-primary)/10 disabled:text-(--text-secondary)/25 disabled:cursor-not-allowed`
 
 interface SetlistSectionProps {
   setlist: Sheet[]

@@ -27,7 +27,7 @@ import {
 // 歌曲列右側的小方形按鈕（與個人歌單相同）
 const trackButtonClass =
   'inline-flex items-center justify-center w-8 h-8 rounded-[6px] bg-transparent border border-(--border-color) text-(--text-secondary) cursor-pointer transition-all duration-200'
-const moveButtonClass = `${trackButtonClass} disabled:text-[#cbd5e1] disabled:cursor-not-allowed`
+const moveButtonClass = `${trackButtonClass} enabled:hover:text-(--text-primary) enabled:hover:border-(--text-primary)/30 enabled:hover:bg-(--text-primary)/10 disabled:text-(--text-secondary)/25 disabled:cursor-not-allowed`
 
 const MAX_SEARCH_RESULTS = 8
 
