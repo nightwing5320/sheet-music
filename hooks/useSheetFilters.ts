@@ -3,10 +3,14 @@
 
 import { useState } from 'react'
 import { Sheet } from '@/types'
+import { toHalfWidth } from '@/utils/halfWidth'
 
 export type TempoTab = 'all' | 'fast' | 'slow' | 'unclassified'
 
 const PAGE_SIZE = 12 // 每頁顯示 12 首樂譜
+
+// 搜尋與比對時不分全形半形與大小寫（搜尋框可能輸入全形）
+const normalize = (text: string) => toHalfWidth(text).toLowerCase()
 
 const isUnclassified = (sheet: Sheet) => !sheet.tempo || (sheet.tempo !== 'fast' && sheet.tempo !== 'slow')
 
@@ -39,27 +43,25 @@ export function useSheetFilters(sheets: Sheet[]) {
       sheets
         .map((s) => {
           if (!s.artist) return null
-          return s.artist.normalize('NFKC').trim()
+          return toHalfWidth(s.artist)
         })
         .filter((k): k is string => typeof k === 'string' && k.length > 0)
     )
   ).sort((a, b) => a.localeCompare(b))
 
   // 搜尋過濾
-  const searchFilteredSheets = sheets.filter((sheet) => {
-    const term = searchTerm.toLowerCase()
-    const matchesTitle = sheet.title.toLowerCase().includes(term)
-    const matchesKey = sheet.artist?.toLowerCase().includes(term) ?? false
-    return matchesTitle || matchesKey
-  })
+  const normalizedTerm = normalize(searchTerm)
+  const searchFilteredSheets = sheets.filter(
+    (sheet) => normalize(sheet.title).includes(normalizedTerm) || normalize(sheet.artist ?? '').includes(normalizedTerm)
+  )
 
   // 調性過濾 (精確區分 A 與 Ab)
   const keyFilteredSheets = searchFilteredSheets.filter((sheet) => {
     if (!selectedKey) return true
     if (!sheet.artist) return false
 
-    const rawKey = sheet.artist.normalize('NFKC').trim().toLowerCase()
-    const targetKey = selectedKey.normalize('NFKC').trim().toLowerCase()
+    const rawKey = normalize(sheet.artist)
+    const targetKey = normalize(selectedKey)
 
     if (rawKey === targetKey) return true
 

@@ -17,6 +17,7 @@ import {
 } from '@/utils/ui'
 import { isPdfFile, pdfToImages } from '@/utils/pdfToImages'
 import { compressImage } from '@/utils/compressImage'
+import { toHalfWidth } from '@/utils/halfWidth'
 import { 
   ArrowLeft, 
   PlusCircle, 
@@ -107,7 +108,7 @@ export default function UploadPage() {
         .from('sheets')
         .insert([{ 
           title, 
-          artist: keyName, 
+          artist: toHalfWidth(keyName), // 調性統一存成半形
           tempo: tempo || null,
           file_url: uploadedUrls[0], 
           image_urls: uploadedUrls 

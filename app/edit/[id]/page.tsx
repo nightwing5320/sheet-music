@@ -16,6 +16,7 @@ import {
   submitButtonClass,
   loadingTextClass,
 } from '@/utils/ui'
+import { toHalfWidth } from '@/utils/halfWidth'
 import { ArrowLeft, Save, FileText } from 'lucide-react'
 
 export default function EditPage({ params }: { params: Promise<{ id: string }> }) {
@@ -67,7 +68,7 @@ export default function EditPage({ params }: { params: Promise<{ id: string }> }
         .from('sheets')
         .update({ 
           title, 
-          artist, 
+          artist: toHalfWidth(artist), // 調性統一存成半形
           tempo: tempo || null 
         })
         .eq('id', id)
