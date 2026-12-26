@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useToast } from '@/components/Toast'
+import { DownloadSetlistButton } from '@/components/DownloadSetlistButton'
 import { SongNoteInput } from '@/components/SongNoteInput'
 import { Sheet } from '@/types'
 import { isPastDate, openDatePicker, todayString } from '@/utils/teamSetlists'
@@ -73,7 +74,9 @@ export function SetlistSection({
           </h2>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center flex-wrap gap-2">
+          <DownloadSetlistButton sheets={setlist} name="個人歌單" />
+
           {/* 分享為團隊歌單 */}
           {onShareToTeam && (
             <button

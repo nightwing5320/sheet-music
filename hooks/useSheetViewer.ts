@@ -4,9 +4,7 @@
 import React, { useEffect, useState } from 'react'
 import { Sheet } from '@/types'
 import { useAnnotations } from '@/hooks/useAnnotations'
-
-const getPages = (sheet: Sheet) =>
-  (sheet.image_urls && sheet.image_urls.length > 0) ? sheet.image_urls : [sheet.file_url]
+import { getPages } from '@/utils/sheetPages'
 
 // 樂譜檢視器：開關、翻頁（含歌單連續翻頁）、鍵盤與滑動手勢、筆記
 export function useSheetViewer(setlist: Sheet[]) {

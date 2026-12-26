@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { useToast } from '@/components/Toast'
+import { DownloadSetlistButton } from '@/components/DownloadSetlistButton'
 import { SongNoteInput } from '@/components/SongNoteInput'
 import { SheetViewerModal } from '@/components/SheetViewerModal'
 import { useSheetViewer } from '@/hooks/useSheetViewer'
@@ -312,15 +313,18 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
 
       {/* 歌曲列表 */}
       <div className={`${cardClass} mb-6`}>
-        <div className="flex justify-between items-center mb-4 gap-3">
+        <div className="flex justify-between items-center flex-wrap mb-4 gap-3">
           <div className="flex items-center gap-2">
             <ListMusic size={22} className="text-(--text-primary)" />
             <h2 className="m-0 text-[20px] font-bold">歌曲 ({songs.length})</h2>
           </div>
-          <button onClick={handleSave} className={`${submitButtonClass} px-4`}>
-            <Save size={16} />
-            <span>儲存</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <DownloadSetlistButton sheets={songs} name={setlist.title} />
+            <button onClick={handleSave} className={`${submitButtonClass} px-4`}>
+              <Save size={16} />
+              <span>儲存</span>
+            </button>
+          </div>
         </div>
 
         {songs.length === 0 ? (
