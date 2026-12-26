@@ -20,7 +20,13 @@ export const metadata: Metadata = {
   icons: {
     icon: '/icon.png',
     shortcut: '/icon.png',
-    apple: '/icon.png',
+    apple: '/icons/apple-touch-icon.png',
+  },
+  // 加入主畫面後以滿版開啟（不顯示網址列與分頁），其餘設定在 manifest.ts
+  appleWebApp: {
+    capable: true,
+    title: '樂譜庫',
+    statusBarStyle: 'default',
   },
 };
 
