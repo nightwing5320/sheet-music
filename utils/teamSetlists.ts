@@ -40,7 +40,7 @@ export const defaultSetlistTitle = (serviceDate: string) => {
 }
 
 // 目前登入者的顯示名稱（與首頁問候語相同的順序）
-async function getCreatorName(supabase: SupabaseClient) {
+export async function getMyName(supabase: SupabaseClient) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
 
@@ -65,7 +65,7 @@ export async function createTeamSetlist(
       service_date: serviceDate,
       sheet_ids: sheetIds,
       ...(Object.keys(songNotes).length > 0 && { song_notes: songNotes }),
-      created_by_name: await getCreatorName(supabase),
+      created_by_name: await getMyName(supabase),
     })
     .select('id')
     .single()

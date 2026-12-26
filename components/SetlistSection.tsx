@@ -2,8 +2,10 @@
 
 import { useState } from 'react'
 import { useToast } from '@/components/Toast'
+import { OfflineBadge } from '@/components/OfflineBadge'
 import { DownloadSetlistButton } from '@/components/DownloadSetlistButton'
 import { SongNoteInput } from '@/components/SongNoteInput'
+import type { OfflineStatus } from '@/hooks/useOfflineSheets'
 import { Sheet } from '@/types'
 import { isPastDate, openDatePicker, todayString } from '@/utils/teamSetlists'
 import { ListMusic, Trash2, Maximize2, ChevronUp, ChevronDown, RotateCcw, Users } from 'lucide-react'
@@ -17,6 +19,7 @@ const moveButtonClass = `${trackButtonClass} enabled:hover:text-(--text-primary)
 
 interface SetlistSectionProps {
   setlist: Sheet[]
+  offlineStatus?: OfflineStatus
   onOpenModal: (sheet: Sheet, index: number) => void
   onMoveTrack: (index: number, direction: 'up' | 'down') => void
   onRemoveTrack: (id: number) => void
@@ -27,6 +30,7 @@ interface SetlistSectionProps {
 
 export function SetlistSection({
   setlist,
+  offlineStatus = null,
   onOpenModal,
   onMoveTrack,
   onRemoveTrack,
@@ -99,6 +103,8 @@ export function SetlistSection({
           </button>
         </div>
       </div>
+
+      <OfflineBadge status={offlineStatus} />
 
       {/* 分享前選擇聚會日期 */}
       {shareDate !== null && (

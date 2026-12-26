@@ -1,68 +1,53 @@
 // hooks/useSheets.ts
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Sheet } from '@/types'
+import { failFast, readLibrary, saveLibrary } from '@/utils/offline'
+import { fetchSheets } from '@/utils/sheets'
+import { getMyName } from '@/utils/teamSetlists'
 
-// 從公開網址取出 Storage 路徑，例如 .../object/public/music-sheets/uploads/a.jpg → uploads/a.jpg
-const getStoragePath = (url: string) => {
-  const marker = '/object/public/music-sheets/'
-  const index = url.indexOf(marker)
-  return index === -1 ? null : decodeURIComponent(url.slice(index + marker.length))
-}
-
-// 樂譜庫資料：載入全部樂譜、刪除樂譜（含 Storage 圖片）
+// 樂譜庫資料：載入全部樂譜、將樂譜移到回收區
 export function useSheets(supabase: SupabaseClient) {
   const [sheets, setSheets] = useState<Sheet[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
 
-  useEffect(() => {
-    const fetchSheets = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('sheets')
-          .select('id, title, artist, tempo, file_url, image_urls, created_at')
-          .order('created_at', { ascending: false })
-
-        if (error) console.error('Error fetching sheets:', error)
-        else if (data) setSheets(data as Sheet[])
-      } catch (err) {
-        console.error('Unexpected error:', err)
-      } finally {
-        setLoading(false)
-      }
+  const reload = useCallback(async () => {
+    try {
+      const data = await failFast(fetchSheets(supabase))
+      setSheets(data)
+      setLoadFailed(false)
+      saveLibrary(data)
+    } catch (err) {
+      console.error('Error fetching sheets:', err)
+      // 連不上時先顯示上次載入的樂譜庫
+      setSheets((prev) => (prev.length > 0 ? prev : readLibrary() ?? []))
+      setLoadFailed(true)
+    } finally {
+      setLoading(false)
     }
-
-    fetchSheets()
   }, [supabase])
 
-  // 刪除失敗時會丟出錯誤，由呼叫端顯示提示
+  useEffect(() => {
+    // setState 都在 await 之後執行（規則無法辨識 useCallback 內的 async 流程）
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    reload()
+  }, [reload])
+
+  // 移到回收區（管理員可在後台還原）；失敗時會丟出錯誤，由呼叫端顯示提示
   const deleteSheet = async (id: number) => {
-    const { error } = await supabase.from('sheets').delete().eq('id', id)
+    const { data, error } = await supabase
+      .from('sheets')
+      .update({ deleted_at: new Date().toISOString(), deleted_by_name: await getMyName(supabase) })
+      .eq('id', id)
+      .select('id')
     if (error) throw error
-
-    // 一併刪除 Storage 中的樂譜圖片（略過仍被其他樂譜使用的檔案）
-    const deletedSheet = sheets.find((sheet) => sheet.id === id)
-    if (deletedSheet) {
-      const usedByOthers = new Set(
-        sheets
-          .filter((sheet) => sheet.id !== id)
-          .flatMap((sheet) => [sheet.file_url, ...(sheet.image_urls ?? [])])
-      )
-      const paths = Array.from(new Set([deletedSheet.file_url, ...(deletedSheet.image_urls ?? [])]))
-        .filter((url) => url && !usedByOthers.has(url))
-        .map(getStoragePath)
-        .filter((path): path is string => !!path)
-
-      if (paths.length > 0) {
-        const { error: storageError } = await supabase.storage.from('music-sheets').remove(paths)
-        if (storageError) console.error('Failed to remove sheet images:', storageError)
-      }
-    }
+    if (!data?.length) throw new Error('沒有權限或樂譜已不存在')
 
     setSheets((prev) => prev.filter((sheet) => sheet.id !== id))
   }
 
-  return { sheets, loading, deleteSheet }
+  return { sheets, loading, loadFailed, reload, deleteSheet }
 }

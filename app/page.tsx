@@ -5,15 +5,18 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/utils/supabase/client'
 import { useToast } from '@/components/Toast'
 import { Sheet } from '@/types'
+import { clearOfflineData } from '@/utils/offline'
 
 // 匯入獨立元件
 import { Header } from '@/components/Header'
+import { ConnectionNotice } from '@/components/ConnectionNotice'
 import { SetlistSection } from '@/components/SetlistSection'
 import { SheetCard } from '@/components/SheetCard'
 import { SheetViewerModal } from '@/components/SheetViewerModal'
 import { SpotlightTourModal, TourStep } from '@/components/SpotlightTourModal'
 
 // 匯入頁面邏輯 hooks
+import { useOfflineSheets } from '@/hooks/useOfflineSheets'
 import { useSheets } from '@/hooks/useSheets'
 import { useUserProfile } from '@/hooks/useUserProfile'
 import { useSetlist } from '@/hooks/useSetlist'
@@ -109,9 +112,11 @@ export default function Home() {
   const toast = useToast()
   const supabase = createClient()
 
-  const { sheets, loading, deleteSheet } = useSheets(supabase)
+  const { sheets, loading, loadFailed, reload, deleteSheet } = useSheets(supabase)
   const { userDisplayName, isAdmin } = useUserProfile(supabase)
-  const { setlist, isInSetlist, addToSetlist, removeFromSetlist, updateSetlistNote, moveSetlistTrack, clearSetlist } = useSetlist(supabase)
+  const { setlist, isInSetlist, addToSetlist, removeFromSetlist, updateSetlistNote, moveSetlistTrack, clearSetlist, syncFailed, retrySync } =
+    useSetlist(supabase)
+  const offlineStatus = useOfflineSheets(setlist, '/', !loading && !loadFailed)
   const {
     searchTerm,
     selectedKey,
@@ -164,16 +169,17 @@ export default function Home() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
+    await clearOfflineData()
     router.push('/login')
     router.refresh()
   }
 
   const handleDelete = async (id: number, title: string) => {
-    if (!window.confirm(`確定要刪除樂譜「${title}」嗎？`)) return
+    if (!window.confirm(`確定要刪除樂譜「${title}」嗎？\n會移到回收區，管理員可以還原。`)) return
     try {
       await deleteSheet(id)
       removeFromSetlist(id)
-      toast.success('刪除成功！')
+      toast.success('已移到回收區')
     } catch (err) {
       toast.error('刪除失敗：' + ((err as Error).message || '未知錯誤'))
     }
@@ -230,10 +236,25 @@ export default function Home() {
         onClose={handleCloseTour}
       />
 
+      {loadFailed && (
+        <ConnectionNotice
+          message={
+            sheets.length > 0
+              ? '目前連不上樂譜庫，顯示的是上次載入的內容'
+              : '載入樂譜庫失敗，請檢查網路後再試一次'
+          }
+          onRetry={reload}
+        />
+      )}
+      {syncFailed && (
+        <ConnectionNotice message="個人歌單目前無法與雲端同步，修改會先存在這台裝置" onRetry={retrySync} />
+      )}
+
       {/* Setlist Section */}
       {isSetlistOpen && (
         <SetlistSection
           setlist={setlist}
+          offlineStatus={offlineStatus}
           onOpenModal={viewer.openSheet}
           onMoveTrack={moveSetlistTrack}
           onRemoveTrack={removeFromSetlist}
@@ -320,7 +341,7 @@ export default function Home() {
         <div className="text-center py-15 text-(--text-secondary)">載入樂譜庫中...</div>
       ) : paginatedSheets.length === 0 ? (
         <div className="text-center py-15 bg-(--card-bg) rounded-[12px] border border-dashed border-(--border-color)">
-          <p className="text-(--text-secondary) m-0">{searchTerm || selectedKey ? '找不到符合條件的樂譜' : '這個分類目前還沒有樂譜！'}</p>
+          <p className="text-(--text-secondary) m-0">{searchTerm || selectedKey ? '找不到符合條件的樂譜' : loadFailed ? '目前無法顯示樂譜' : '這個分類目前還沒有樂譜！'}</p>
         </div>
       ) : (
         <>

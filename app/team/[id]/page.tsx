@@ -5,11 +5,16 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { useToast } from '@/components/Toast'
+import { ConnectionNotice } from '@/components/ConnectionNotice'
+import { OfflineBadge } from '@/components/OfflineBadge'
 import { DownloadSetlistButton } from '@/components/DownloadSetlistButton'
 import { SongNoteInput } from '@/components/SongNoteInput'
 import { SheetViewerModal } from '@/components/SheetViewerModal'
+import { useOfflineSheets } from '@/hooks/useOfflineSheets'
 import { useSheetViewer } from '@/hooks/useSheetViewer'
 import { Sheet, TeamSetlist } from '@/types'
+import { failFast, readLibrary, readTeamSetlists, saveLibrary, saveTeamSetlist } from '@/utils/offline'
+import { fetchSheets } from '@/utils/sheets'
 import { formatServiceDate, isPastDate, openDatePicker, todayString } from '@/utils/teamSetlists'
 import { backLinkClass, cardClass, inputClass, labelClass, submitButtonClass, loadingTextClass } from '@/utils/ui'
 import {
@@ -44,6 +49,8 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
   const [setlist, setSetlist] = useState<TeamSetlist | null>(null)
   const [library, setLibrary] = useState<Sheet[]>([])
   const [loading, setLoading] = useState(true)
+  // 連不上時顯示上次載入的內容
+  const [loadFailed, setLoadFailed] = useState(false)
   const [title, setTitle] = useState('')
   // 輸入中的日期（可能尚未完整），有效後才儲存
   const [serviceDate, setServiceDate] = useState('')
@@ -55,26 +62,35 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
   const confirmedSongsRef = useRef<SongData>({ sheet_ids: [] })
 
   useEffect(() => {
+    const show = (loaded: TeamSetlist, sheets: Sheet[]) => {
+      setSetlist(loaded)
+      setTitle(loaded.title)
+      setServiceDate(loaded.service_date ?? '')
+      confirmedSongsRef.current = { sheet_ids: loaded.sheet_ids, song_notes: loaded.song_notes }
+      setLibrary([...sheets].sort((a, b) => a.title.localeCompare(b.title)))
+    }
+
     const fetchData = async () => {
       try {
-        const [setlistResult, sheetsResult] = await Promise.all([
+        const [setlistResult, sheets] = await failFast(Promise.all([
           supabase.from('team_setlists').select('*').eq('id', id).single(),
-          supabase
-            .from('sheets')
-            .select('id, title, artist, tempo, file_url, image_urls, created_at')
-            .order('title', { ascending: true }),
-        ])
+          fetchSheets(supabase),
+        ]))
 
         if (setlistResult.error) throw setlistResult.error
-        if (sheetsResult.error) throw sheetsResult.error
-
         const loaded = setlistResult.data as TeamSetlist
-        setSetlist(loaded)
-        setTitle(loaded.title)
-        setServiceDate(loaded.service_date ?? '')
-        confirmedSongsRef.current = { sheet_ids: loaded.sheet_ids, song_notes: loaded.song_notes }
-        setLibrary((sheetsResult.data ?? []) as Sheet[])
+        show(loaded, sheets)
+        saveTeamSetlist(loaded)
+        saveLibrary(sheets)
       } catch (err) {
+        // PGRST116：歌單已不存在；其他錯誤多半是連不上，改用上次載入的內容
+        const saved = readTeamSetlists()?.find((item) => String(item.id) === id)
+        if ((err as { code?: string }).code !== 'PGRST116' && saved) {
+          console.error('Failed to load team setlist:', err)
+          show(saved, readLibrary() ?? [])
+          setLoadFailed(true)
+          return
+        }
         toast.error('無法載入團隊歌單：' + (err as Error).message)
         router.push('/team')
       } finally {
@@ -92,6 +108,7 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
     .filter((sheet): sheet is Sheet => !!sheet)
 
   const viewer = useSheetViewer(songs)
+  const offlineStatus = useOfflineSheets(songs, `/team/${id}`, !loading && !loadFailed)
 
   // 儲存名稱或日期（樂觀更新，失敗時還原）
   const saveChanges = async (changes: Partial<Pick<TeamSetlist, 'title' | 'service_date'>>) => {
@@ -267,6 +284,13 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
         <span>所有團隊歌單</span>
       </Link>
 
+      {loadFailed && (
+        <ConnectionNotice
+          message="目前連不上網路，顯示的是上次載入的歌單；修改需要連上網路才能儲存"
+          onRetry={() => window.location.reload()}
+        />
+      )}
+
       {/* 歌單名稱與日期 */}
       <div className={`${cardClass} mb-6 flex flex-col gap-4`}>
         <div>
@@ -326,6 +350,8 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
             </button>
           </div>
         </div>
+
+        <OfflineBadge status={offlineStatus} />
 
         {songs.length === 0 ? (
           <div className="text-center py-8 border border-dashed border-(--border-color) rounded-[12px] text-(--text-secondary)">

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { useToast } from '@/components/Toast'
+import { SheetTrash } from '@/components/SheetTrash'
 import type { User as AuthUser } from '@supabase/supabase-js'
 import { 
   ShieldCheck, 
@@ -23,6 +24,7 @@ import {
   User,
   Trash2
 } from 'lucide-react'
+import { clearOfflineData } from '@/utils/offline'
 import { backLinkBaseClass, pageTitleClass, inputClass, loadingTextClass } from '@/utils/ui'
 
 // 編輯 Modal 的欄位標籤
@@ -121,6 +123,7 @@ export default function AdminPage() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
+    await clearOfflineData()
     router.push('/login')
     router.refresh()
   }
@@ -421,6 +424,8 @@ export default function AdminPage() {
           ))
         )}
       </div>
+
+      <SheetTrash />
 
       {/* 編輯 Modal 對話框 */}
       {editingUser && (

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/utils/supabase/client'
 import type { PathData } from '@/components/SheetAnnotator'
+import { failFast, readLastUser, saveLastUser } from '@/utils/offline'
 
 type Annotations = Record<string, PathData[]>
 
@@ -116,9 +117,15 @@ export function useAnnotations(sheetId: number | null) {
   useEffect(() => {
     let cancelled = false
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const uid = session?.user.id
+    const loadAnnotations = async () => {
+      const session = await failFast(supabase.auth.getSession()).then(
+        ({ data }) => data.session,
+        () => null
+      )
+      // 離線時登入憑證可能過期而讀不到，改用最後登入的帳號顯示本機筆記
+      const uid = session?.user.id ?? readLastUser()
       if (!uid || cancelled) return
+      saveLastUser(uid)
 
       const cache = readJSON<Annotations>(cacheKey(uid), {})
       const pending = new Set(readJSON<string[]>(pendingKey(uid), []))
@@ -140,7 +147,9 @@ export function useAnnotations(sheetId: number | null) {
       setUserId(uid)
 
       if (pending.size > 0) flush(uid, [...pending])
-    })
+    }
+
+    loadAnnotations()
 
     return () => {
       cancelled = true

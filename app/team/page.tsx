@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
 import { useToast } from '@/components/Toast'
 import { SheetViewerModal } from '@/components/SheetViewerModal'
+import { ConnectionNotice } from '@/components/ConnectionNotice'
+import { useOfflineSheets } from '@/hooks/useOfflineSheets'
 import { useSheetViewer } from '@/hooks/useSheetViewer'
 import { Sheet, TeamSetlist } from '@/types'
 import {
@@ -16,6 +18,8 @@ import {
   openDatePicker,
   todayString,
 } from '@/utils/teamSetlists'
+import { fetchSheets } from '@/utils/sheets'
+import { failFast, readLibrary, readTeamSetlists, saveLibrary, saveTeamSetlists } from '@/utils/offline'
 import {
   backLinkClass,
   pageTitleRowClass,
@@ -83,7 +87,9 @@ export default function TeamSetlistsPage() {
   const supabase = createClient()
 
   const [setlists, setSetlists] = useState<TeamSetlist[]>([])
-  const [existingSheetIds, setExistingSheetIds] = useState<Set<number>>(new Set())
+  const [library, setLibrary] = useState<Sheet[]>([])
+  // 連不上時顯示上次載入的內容
+  const [loadFailed, setLoadFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [serviceDate, setServiceDate] = useState(todayString)
   const [title, setTitle] = useState(() => defaultSetlistTitle(todayString()))
@@ -92,34 +98,51 @@ export default function TeamSetlistsPage() {
 
   const viewer = useSheetViewer(viewingSongs)
 
+  // 過去的歌單已在載入時刪除，若刪除失敗也不顯示
+  const today = todayString()
+  const upcoming = setlists.filter((s) => !s.service_date || s.service_date >= today)
+  const sheetsById = new Map(library.map((sheet) => [sheet.id, sheet]))
+
+  // 依歌單順序對應到樂譜（已被刪除的樂譜自動略過）
+  const getSongs = (setlist: TeamSetlist) =>
+    setlist.sheet_ids.map((sheetId) => sheetsById.get(sheetId)).filter((sheet): sheet is Sheet => !!sheet)
+
+  // 即將到來的歌單自動存在裝置上，離線時可從這一頁放大檢視
+  useOfflineSheets(upcoming.flatMap(getSongs), '/team', !loading && !loadFailed)
+
   useEffect(() => {
     const fetchSetlists = async () => {
       try {
         // 聚會日期已過的歌單自動刪除（當天仍保留；未設定日期的不會刪）
-        const { error: cleanupError } = await supabase
+        const { error: cleanupError } = await failFast(supabase
           .from('team_setlists')
           .delete()
-          .lt('service_date', todayString())
+          .lt('service_date', todayString()))
         if (cleanupError) console.error('Failed to delete past team setlists:', cleanupError)
 
-        const [setlistsResult, sheetsResult] = await Promise.all([
+        const [setlistsResult, sheets] = await failFast(Promise.all([
           supabase.from('team_setlists').select('*').order('service_date', { ascending: true, nullsFirst: false }),
-          supabase.from('sheets').select('id'),
-        ])
+          fetchSheets(supabase),
+        ]))
 
         if (setlistsResult.error) throw setlistsResult.error
-        if (sheetsResult.error) throw sheetsResult.error
-        setSetlists((setlistsResult.data ?? []) as TeamSetlist[])
-        setExistingSheetIds(new Set((sheetsResult.data ?? []).map((sheet) => sheet.id as number)))
+        const loaded = (setlistsResult.data ?? []) as TeamSetlist[]
+        setSetlists(loaded)
+        setLibrary(sheets)
+        saveTeamSetlists(loaded)
+        saveLibrary(sheets)
       } catch (err) {
-        toast.error('載入團隊歌單失敗：' + (err as Error).message)
+        console.error('Failed to load team setlists:', err)
+        setSetlists(readTeamSetlists() ?? [])
+        setLibrary(readLibrary() ?? [])
+        setLoadFailed(true)
       } finally {
         setLoading(false)
       }
     }
 
     fetchSetlists()
-  }, [supabase, toast])
+  }, [supabase])
 
   // 日期改變時，若名稱仍是預設格式則一併更新
   const handleDateChange = (value: string) => {
@@ -152,23 +175,9 @@ export default function TeamSetlistsPage() {
     }
   }
 
-  // 載入該歌單的樂譜後，從第一首開始放大檢視（已被刪除的樂譜自動略過）
-  const handleView = async (setlist: TeamSetlist) => {
-    const { data, error } = await supabase
-      .from('sheets')
-      .select('id, title, artist, tempo, file_url, image_urls, created_at')
-      .in('id', setlist.sheet_ids)
-
-    if (error) {
-      toast.error('載入樂譜失敗：' + error.message)
-      return
-    }
-
-    const sheetsById = new Map(((data ?? []) as Sheet[]).map((sheet) => [sheet.id, sheet]))
-    const songs = setlist.sheet_ids
-      .map((sheetId) => sheetsById.get(sheetId))
-      .filter((sheet): sheet is Sheet => !!sheet)
-
+  // 從第一首開始放大檢視
+  const handleView = (setlist: TeamSetlist) => {
+    const songs = getSongs(setlist)
     if (songs.length === 0) {
       toast.info('這份歌單的樂譜都已被刪除')
       return
@@ -177,10 +186,6 @@ export default function TeamSetlistsPage() {
     setViewingSongs(songs)
     viewer.openSheet(songs[0], 0)
   }
-
-  // 過去的歌單已在載入時刪除，若刪除失敗也不顯示
-  const today = todayString()
-  const upcoming = setlists.filter((s) => !s.service_date || s.service_date >= today)
 
   if (loading) {
     return <div className={loadingTextClass}>載入團隊歌單中...</div>
@@ -198,6 +203,13 @@ export default function TeamSetlistsPage() {
         <h1 className={pageTitleClass}>團隊歌單</h1>
       </div>
       <p className="-mt-3 mb-6 text-[14px] text-(--text-secondary)">這是與整個團隊共用的聚會歌單，大家都能查看、加入歌曲及調整順序</p>
+
+      {loadFailed && (
+        <ConnectionNotice
+          message="目前連不上網路，顯示的是上次載入的團隊歌單"
+          onRetry={() => window.location.reload()}
+        />
+      )}
 
       {/* 新增歌單 */}
       <form onSubmit={handleCreate} className={`${cardClass} mb-8 flex flex-col gap-4`}>
@@ -250,7 +262,7 @@ export default function TeamSetlistsPage() {
               key={s.id}
               setlist={s}
               // 已從樂譜庫刪除的歌不計入
-              songCount={s.sheet_ids.filter((sheetId) => existingSheetIds.has(sheetId)).length}
+              songCount={getSongs(s).length}
               onView={handleView}
             />
           ))}
