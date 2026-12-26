@@ -78,6 +78,26 @@ export function SheetAnnotator({
     }
   }, [])
 
+  // 筆記模式下擋掉 iPad 對觸控的預設動作（選取、隨手寫、放大鏡），否則第一筆可能被系統攔走而沒畫出來。
+  // React 的 touch 事件是 passive，preventDefault 無效，需直接綁定原生事件
+  useEffect(() => {
+    const wrapper = wrapperRef.current
+    if (!isEditing || !wrapper) return
+
+    // 先前若有選取文字，第一下會被用來取消選取
+    window.getSelection()?.removeAllRanges()
+
+    const preventDefault = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault()
+    }
+    wrapper.addEventListener('touchstart', preventDefault, { passive: false })
+    wrapper.addEventListener('touchmove', preventDefault, { passive: false })
+    return () => {
+      wrapper.removeEventListener('touchstart', preventDefault)
+      wrapper.removeEventListener('touchmove', preventDefault)
+    }
+  }, [isEditing])
+
   // 筆畫存進 paths 後，清掉書寫中的暫時筆畫
   useLayoutEffect(() => {
     if (!strokeRef.current) livePathRef.current?.setAttribute('d', '')

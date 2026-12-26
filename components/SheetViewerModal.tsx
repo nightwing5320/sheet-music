@@ -238,7 +238,7 @@ export function SheetViewerModal({
       onTouchStart={handleContainerTouchStart}
       onTouchMove={handleContainerTouchMove}
       onTouchEnd={handleContainerTouchEnd}
-      className="fixed inset-0 w-full h-full bg-[rgba(15,23,42,0.88)] backdrop-blur-[12px] flex flex-col items-center justify-center z-[9999] touch-none overscroll-none overflow-hidden box-border"
+      className="fixed inset-0 w-full h-full bg-[rgba(15,23,42,0.88)] backdrop-blur-[12px] flex flex-col items-center justify-center z-[9999] touch-none select-none [-webkit-touch-callout:none] overscroll-none overflow-hidden box-border"
     >
       {/* 頂部懸浮手勢操作說明條 (提示膠囊) */}
       {showGestureHint && !isEditing && (
