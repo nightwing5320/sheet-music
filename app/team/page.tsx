@@ -12,10 +12,10 @@ import { useSheetViewer } from '@/hooks/useSheetViewer'
 import { Sheet, TeamSetlist } from '@/types'
 import {
   createTeamSetlist,
-  defaultSetlistTitle,
   formatServiceDate,
   isPastDate,
   openDatePicker,
+  setlistTitlePlaceholder,
   todayString,
 } from '@/utils/teamSetlists'
 import { fetchSheets } from '@/utils/sheets'
@@ -92,7 +92,7 @@ export default function TeamSetlistsPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [serviceDate, setServiceDate] = useState(todayString)
-  const [title, setTitle] = useState(() => defaultSetlistTitle(todayString()))
+  const [title, setTitle] = useState('')
   const [creating, setCreating] = useState(false)
   const [viewingSongs, setViewingSongs] = useState<Sheet[]>([])
 
@@ -144,13 +144,11 @@ export default function TeamSetlistsPage() {
     fetchSetlists()
   }, [supabase])
 
-  // 日期改變時，若名稱仍是預設格式則一併更新
   const handleDateChange = (value: string) => {
     if (isPastDate(value)) {
       toast.info('聚會日期不能選過去的日期')
       return
     }
-    if (title === defaultSetlistTitle(serviceDate) && value) setTitle(defaultSetlistTitle(value))
     setServiceDate(value)
   }
 
@@ -226,7 +224,7 @@ export default function TeamSetlistsPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
-              placeholder="例如：11/1 聚會歌單"
+              placeholder={setlistTitlePlaceholder(serviceDate)}
               className={`${inputClass} text-[15px]`}
             />
           </div>
