@@ -16,6 +16,7 @@ import {
   formatServiceDate,
   isPastDate,
   openDatePicker,
+  setlistTitlePlaceholder,
   todayString,
 } from '@/utils/teamSetlists'
 import { fetchSheets } from '@/utils/sheets'
@@ -226,7 +227,7 @@ export default function TeamSetlistsPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
-              placeholder="例如：11/1 聚會歌單"
+              placeholder={setlistTitlePlaceholder(serviceDate)}
               className={`${inputClass} text-[15px]`}
             />
           </div>
