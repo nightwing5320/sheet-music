@@ -45,7 +45,7 @@ export function SetlistSection({
 
   if (setlist.length === 0) return null
 
-  // 只能選今天以後：聚會日期已過的團隊歌單會被自動刪除
+  // 只能選今天以後：聚會日期已過的團隊歌單不會顯示在列表
   const handleShareDateChange = (value: string) => {
     if (isPastDate(value)) {
       toast.info('聚會日期不能選過去的日期')

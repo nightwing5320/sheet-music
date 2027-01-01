@@ -98,7 +98,7 @@ export default function TeamSetlistsPage() {
 
   const viewer = useSheetViewer(viewingSongs)
 
-  // 過去的歌單已在載入時刪除，若刪除失敗也不顯示
+  // 過去的歌單只隱藏、不刪除（離線時的上次載入內容也可能含有過去的歌單）
   const today = todayString()
   const upcoming = setlists.filter((s) => !s.service_date || s.service_date >= today)
   const sheetsById = new Map(library.map((sheet) => [sheet.id, sheet]))
@@ -113,15 +113,13 @@ export default function TeamSetlistsPage() {
   useEffect(() => {
     const fetchSetlists = async () => {
       try {
-        // 聚會日期已過的歌單自動刪除（當天仍保留；未設定日期的不會刪）
-        const { error: cleanupError } = await failFast(supabase
-          .from('team_setlists')
-          .delete()
-          .lt('service_date', todayString()))
-        if (cleanupError) console.error('Failed to delete past team setlists:', cleanupError)
-
         const [setlistsResult, sheets] = await failFast(Promise.all([
-          supabase.from('team_setlists').select('*').order('service_date', { ascending: true, nullsFirst: false }),
+          // 只讀取今天以後與未設定日期的歌單；過去的仍保留在資料庫
+          supabase
+            .from('team_setlists')
+            .select('*')
+            .or(`service_date.gte.${todayString()},service_date.is.null`)
+            .order('service_date', { ascending: true, nullsFirst: false }),
           fetchSheets(supabase),
         ]))
 
