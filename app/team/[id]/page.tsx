@@ -16,7 +16,7 @@ import { Sheet, TeamSetlist } from '@/types'
 import { failFast, readLibrary, readTeamSetlists, saveLibrary, saveTeamSetlist } from '@/utils/offline'
 import { fetchSheets } from '@/utils/sheets'
 import { formatServiceDate, isPastDate, openDatePicker, todayString } from '@/utils/teamSetlists'
-import { backLinkClass, cardClass, inputClass, labelClass, submitButtonClass, loadingTextClass } from '@/utils/ui'
+import { backLinkClass, cardClass, inputClass, labelClass, loadingTextClass } from '@/utils/ui'
 import {
   ArrowLeft,
   ListMusic,
@@ -347,9 +347,13 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
           </div>
           <div className="flex items-center gap-2">
             <DownloadSetlistButton sheets={songs} name={setlist.title} />
-            <button onClick={handleSave} className={`${submitButtonClass} px-4`}>
-              <Save size={16} />
-              <span>儲存</span>
+            {/* 尺寸與下載按鈕一致 */}
+            <button
+              onClick={handleSave}
+              className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[8px] text-[13px] font-medium bg-(--text-primary) text-(--background) border border-(--text-primary) cursor-pointer transition-all duration-200 hover:opacity-90"
+            >
+              <Save size={14} />
+              <span>儲存變更</span>
             </button>
           </div>
         </div>
