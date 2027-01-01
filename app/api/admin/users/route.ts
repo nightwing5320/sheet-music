@@ -1,6 +1,6 @@
 // app/api/admin/users/route.ts
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type User } from '@supabase/supabase-js'
 import { createClient as createServerClient } from '@/utils/supabase/server'
 
 // 確認呼叫者已登入且為管理員，否則回傳錯誤 Response
@@ -37,6 +37,19 @@ function getSupabaseAdmin() {
   return createClient(supabaseUrl, serviceRoleKey)
 }
 
+const USERS_PER_PAGE = 200
+
+// listUsers 一次只回傳一頁（預設 50 位），逐頁讀取到最後一頁
+async function listAllUsers(supabaseAdmin: ReturnType<typeof getSupabaseAdmin>) {
+  const users: User[] = []
+  for (let page = 1; ; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: USERS_PER_PAGE })
+    if (error) throw error
+    users.push(...data.users)
+    if (data.users.length < USERS_PER_PAGE) return users
+  }
+}
+
 // 取得所有使用者 (整合 auth.users 的 last_sign_in_at 與 profiles)
 export async function GET() {
   try {
@@ -46,8 +59,7 @@ export async function GET() {
     const supabaseAdmin = getSupabaseAdmin()
 
     // 從 Auth Admin API 抓取所有 Auth 帳號 (包含 last_sign_in_at, email, created_at)
-    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.listUsers()
-    if (authError) throw authError
+    const authUsers = await listAllUsers(supabaseAdmin)
 
     // 從 profiles 資料表抓取審核資訊 (is_approved, is_admin, display_name)
     const { data: profileData, error: profileError } = await supabaseAdmin
@@ -60,7 +72,7 @@ export async function GET() {
     const profileMap = new Map(profileData.map(p => [p.id, p]))
 
     // 組合 Auth Users 與 Profile 資料
-    const combinedUsers = authData.users.map(user => {
+    const combinedUsers = authUsers.map(user => {
       const profile = profileMap.get(user.id) || {}
       return {
         id: user.id,

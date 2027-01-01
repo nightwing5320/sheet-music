@@ -181,7 +181,7 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
     saveChanges({ title: trimmed })
   }
 
-  // 只能選今天以後：聚會日期已過的歌單會被自動刪除
+  // 只能選今天以後：聚會日期已過的歌單不會顯示在列表
   const handleDateChange = (value: string) => {
     if (isPastDate(value)) {
       toast.info('聚會日期不能選過去的日期')
@@ -219,12 +219,15 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
   const updateNote = (sheetId: number, note: string) =>
     updateSongs(({ song_notes }) => ({ song_notes: withNote(song_notes, sheetId, note) }))
 
-  // 移除歌曲時一併清掉它的備註
-  const removeSong = (sheetId: number) =>
+  // 移除歌曲時一併清掉它的備註；會立即存檔且無法復原，因此先確認
+  const removeSong = ({ id: sheetId, title: songTitle }: Sheet) => {
+    const noteWarning = setlist?.song_notes?.[sheetId] ? '\n這首歌的備註也會一起刪除。' : ''
+    if (!window.confirm(`確定要從團隊歌單移除「${songTitle}」嗎？${noteWarning}`)) return
     updateSongs(({ sheet_ids, song_notes }) => ({
       sheet_ids: sheet_ids.filter((songId) => songId !== sheetId),
       ...(song_notes?.[sheetId] && { song_notes: withNote(song_notes, sheetId, '') }),
     }))
+  }
 
   // 與畫面上相鄰的歌曲交換（略過樂譜已被刪除的項目）
   const moveSong = (sheetId: number, direction: 'up' | 'down') => {
@@ -395,7 +398,7 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
                     <ChevronDown size={16} />
                   </button>
                   <button
-                    onClick={() => removeSong(sheet.id)}
+                    onClick={() => removeSong(sheet)}
                     title="從歌單移除"
                     className={`${trackButtonClass} hover:text-[#ef4444] hover:border-[rgba(239,68,68,0.3)] hover:bg-[rgba(239,68,68,0.05)]`}
                   >
