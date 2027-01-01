@@ -37,7 +37,7 @@ export function DownloadSetlistButton({ sheets, name }: DownloadSetlistButtonPro
       className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[8px] text-[13px] font-medium text-(--text-secondary) bg-transparent border border-(--border-color) cursor-pointer transition-all duration-200 enabled:hover:text-[#2563eb] enabled:hover:border-[rgba(37,99,235,0.3)] enabled:hover:bg-[rgba(37,99,235,0.05)] disabled:opacity-60 disabled:cursor-not-allowed"
     >
       <Download size={14} />
-      <span>{progress === null ? '下載全部' : `下載中 ${progress}`}</span>
+      <span>{progress === null ? '下載.zip檔' : `下載中 ${progress}`}</span>
     </button>
   )
 }

@@ -347,13 +347,13 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
           </div>
           <div className="flex items-center gap-2">
             <DownloadSetlistButton sheets={songs} name={setlist.title} />
-            {/* 尺寸與「下載全部」一致 */}
+            {/* 尺寸與下載按鈕一致 */}
             <button
               onClick={handleSave}
               className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[8px] text-[13px] font-medium bg-(--text-primary) text-(--background) border border-(--text-primary) cursor-pointer transition-all duration-200 hover:opacity-90"
             >
               <Save size={14} />
-              <span>儲存</span>
+              <span>儲存變更</span>
             </button>
           </div>
         </div>
