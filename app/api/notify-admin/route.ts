@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
+import { getAdminEmail } from '@/utils/adminEmail'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
 
     await resend.emails.send({
       from: 'onboarding@resend.dev',
-      to: 'ireneliu2006@gmail.com', // Admin 的接收信箱
+      to: getAdminEmail(),
       subject: `🎉 新使用者註冊通知：${displayName}`,
       html: `<p>有新使用者註冊囉！</p><p>名稱: ${displayName}</p><p>Email: ${email}</p>`,
     })
