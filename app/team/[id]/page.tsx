@@ -15,6 +15,7 @@ import { useSheetViewer } from '@/hooks/useSheetViewer'
 import { Sheet, TeamSetlist } from '@/types'
 import { failFast, readLibrary, readTeamSetlists, saveLibrary, saveTeamSetlist } from '@/utils/offline'
 import { fetchSheets } from '@/utils/sheets'
+import { toSearchText } from '@/utils/searchText'
 import { formatServiceDate, isPastDate, openDatePicker, todayString } from '@/utils/teamSetlists'
 import { backLinkClass, cardClass, inputClass, labelClass, loadingTextClass } from '@/utils/ui'
 import {
@@ -268,11 +269,11 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
   }
 
   // 搜尋樂譜庫（排除已在歌單中的歌曲）
-  const term = search.trim().toLowerCase()
+  const term = toSearchText(search)
   const searchResults = term
     ? library
         .filter((sheet) => !setlist?.sheet_ids.includes(sheet.id))
-        .filter((sheet) => sheet.title.toLowerCase().includes(term) || (sheet.artist?.toLowerCase().includes(term) ?? false))
+        .filter((sheet) => toSearchText(sheet.title).includes(term) || toSearchText(sheet.artist ?? '').includes(term))
         .slice(0, MAX_SEARCH_RESULTS)
     : []
 
