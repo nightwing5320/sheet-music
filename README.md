@@ -69,6 +69,7 @@ npm install
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase 公開金鑰 |
 | `SUPABASE_SERVICE_ROLE_KEY` | 管理員後台與 `scripts/` 使用，**擁有完整權限，不可外流** |
 | `RESEND_API_KEY` | 寄送註冊通知與問題回報 |
+| `ADMIN_EMAIL` | 管理員收通知信的信箱 |
 | `NOTIFY_ADMIN_SECRET` | 驗證 Supabase 的新使用者通知，自訂一組密碼即可 |
 | `GEMINI_API_KEY`、`OPENAI_API_KEY` | 選填，只有批次上傳腳本會用到 |
 
@@ -98,7 +99,6 @@ npm run lint    # 檢查程式碼
 - 樂譜調性存在 `sheets.artist` 欄位
 - 回收區的欄位與權限在 `supabase/2026-12-sheet-trash.sql`，可重複執行
 - 新使用者通知：用 Database Webhook 在 `profiles` 新增資料時呼叫 `/api/notify-admin`，header 帶上 `Authorization: Bearer <NOTIFY_ADMIN_SECRET>`
-- 收通知信的信箱目前寫在 `app/api/` 的 `notify-admin` 和 `feedback` 裡，自行架設時請改成自己的
 
 ---
 
