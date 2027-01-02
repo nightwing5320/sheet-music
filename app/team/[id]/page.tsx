@@ -339,8 +339,63 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
-      {/* 歌曲列表 */}
+      {/* 加入歌曲 */}
       <div className={`${cardClass} mb-6`}>
+        <div className="flex items-center gap-2 mb-4">
+          <Plus size={20} className="text-(--text-primary)" />
+          <h2 className="m-0 text-[18px] font-bold">加入歌曲</h2>
+        </div>
+
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-(--text-secondary) pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜尋樂譜名稱或調性..."
+            className="w-full py-2.5 pr-3 pl-9 rounded-[8px] border border-(--border-color) bg-(--card-bg) text-(--text-primary) box-border text-[15px]"
+          />
+        </div>
+
+        {term && (
+          <div className="flex flex-col gap-2 mt-3">
+            {searchResults.length === 0 ? (
+              <div className="text-center py-4 text-[14px] text-(--text-secondary)">找不到符合的樂譜（或已在歌單中）</div>
+            ) : (
+              searchResults.map((sheet) => (
+                <div
+                  key={sheet.id}
+                  className="flex items-center gap-2 px-3 py-2 rounded-[10px] border border-(--border-color)"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[15px] font-semibold leading-snug line-clamp-2 break-words">{sheet.title}</div>
+                    {sheet.artist && (
+                      <div className="text-[12px] text-(--text-secondary) mt-0.5">調性：{sheet.artist}</div>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => viewer.openSheet(sheet, null)}
+                    className="inline-flex items-center gap-1 h-[34px] px-2.5 shrink-0 rounded-[8px] border border-(--border-color) bg-transparent text-(--text-secondary) text-[13px] font-medium cursor-pointer transition-all duration-200 hover:text-[#2563eb] hover:border-[rgba(37,99,235,0.3)] hover:bg-[rgba(37,99,235,0.05)]"
+                  >
+                    <Maximize2 size={14} />
+                    <span>放大檢視</span>
+                  </button>
+                  <button
+                    onClick={() => addSong(sheet)}
+                    className="inline-flex items-center gap-1 h-[34px] px-3 shrink-0 rounded-[8px] border border-[rgba(37,99,235,0.3)] bg-[rgba(37,99,235,0.05)] text-[#2563eb] text-[13px] font-semibold cursor-pointer transition-all duration-200 hover:bg-[rgba(37,99,235,0.12)]"
+                  >
+                    <Plus size={15} />
+                    <span>加入</span>
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 歌曲列表 */}
+      <div className={cardClass}>
         <div className="flex justify-between items-center flex-wrap mb-4 gap-3">
           <div className="flex items-center gap-2">
             <ListMusic size={22} className="text-(--text-primary)" />
@@ -363,7 +418,7 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
 
         {songs.length === 0 ? (
           <div className="text-center py-8 border border-dashed border-(--border-color) rounded-[12px] text-(--text-secondary)">
-            還沒有歌曲，用下方搜尋加入吧！
+            還沒有歌曲，用上方搜尋加入吧！
           </div>
         ) : (
           <div className="flex flex-col gap-3">
@@ -419,61 +474,6 @@ export default function TeamSetlistPage({ params }: { params: Promise<{ id: stri
                 </div>
               </div>
             ))}
-          </div>
-        )}
-      </div>
-
-      {/* 加入歌曲 */}
-      <div className={cardClass}>
-        <div className="flex items-center gap-2 mb-4">
-          <Plus size={20} className="text-(--text-primary)" />
-          <h2 className="m-0 text-[18px] font-bold">加入歌曲</h2>
-        </div>
-
-        <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-(--text-secondary) pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜尋樂譜名稱或調性..."
-            className="w-full py-2.5 pr-3 pl-9 rounded-[8px] border border-(--border-color) bg-(--card-bg) text-(--text-primary) box-border text-[15px]"
-          />
-        </div>
-
-        {term && (
-          <div className="flex flex-col gap-2 mt-3">
-            {searchResults.length === 0 ? (
-              <div className="text-center py-4 text-[14px] text-(--text-secondary)">找不到符合的樂譜（或已在歌單中）</div>
-            ) : (
-              searchResults.map((sheet) => (
-                <div
-                  key={sheet.id}
-                  className="flex items-center gap-2 px-3 py-2 rounded-[10px] border border-(--border-color)"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[15px] font-semibold leading-snug line-clamp-2 break-words">{sheet.title}</div>
-                    {sheet.artist && (
-                      <div className="text-[12px] text-(--text-secondary) mt-0.5">調性：{sheet.artist}</div>
-                    )}
-                  </div>
-                  <button
-                    onClick={() => viewer.openSheet(sheet, null)}
-                    className="inline-flex items-center gap-1 h-[34px] px-2.5 shrink-0 rounded-[8px] border border-(--border-color) bg-transparent text-(--text-secondary) text-[13px] font-medium cursor-pointer transition-all duration-200 hover:text-[#2563eb] hover:border-[rgba(37,99,235,0.3)] hover:bg-[rgba(37,99,235,0.05)]"
-                  >
-                    <Maximize2 size={14} />
-                    <span>放大檢視</span>
-                  </button>
-                  <button
-                    onClick={() => addSong(sheet)}
-                    className="inline-flex items-center gap-1 h-[34px] px-3 shrink-0 rounded-[8px] border border-[rgba(37,99,235,0.3)] bg-[rgba(37,99,235,0.05)] text-[#2563eb] text-[13px] font-semibold cursor-pointer transition-all duration-200 hover:bg-[rgba(37,99,235,0.12)]"
-                  >
-                    <Plus size={15} />
-                    <span>加入</span>
-                  </button>
-                </div>
-              ))
-            )}
           </div>
         )}
       </div>
