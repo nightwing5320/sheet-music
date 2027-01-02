@@ -39,12 +39,6 @@ export const defaultSetlistTitle = (serviceDate: string) => {
   return `${month}/${day} 聚會歌單`
 }
 
-// 歌單名稱欄位的提示文字，例如「例：12/31 晚堂」（未選日期時以今天為例）
-export const setlistTitlePlaceholder = (serviceDate: string) => {
-  const [, month, day] = (serviceDate || todayString()).split('-').map(Number)
-  return `例：${month}/${day} 晚堂`
-}
-
 // 目前登入者的顯示名稱（與首頁問候語相同的順序）
 export async function getMyName(supabase: SupabaseClient) {
   const { data: { user } } = await supabase.auth.getUser()
